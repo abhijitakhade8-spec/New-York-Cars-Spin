@@ -1,0 +1,8 @@
+your-repo/
+├── index.html                        # Your Car Logo Spin game HTML
+├── package.json                      # Capacitor dependencies
+├── capacitor.config.json             # App ID, name, and webDir
+└── .github/
+    └── workflows/
+        └── build-apk.yml             # This workflow
+        
