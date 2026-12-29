@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Car Logo Spin — 5x Turbo (Demo)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #07090f;
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-display { font-family: 'Orbitron', sans-serif; }
+
+    /* Lightweight solid/translucent card (no backdrop-filter blur lag) */
+    .panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+    }
+
+    /* GPU-accelerated wheel container */
+    #wheelCanvas {
+      will-change: transform;
+      transform: translate3d(0, 0, 0) rotate(0deg);
+      transform-origin: center center;
+      display: block;
+    }
+
+    .wheel-ring {
+      border: 6px solid #1e293b;
+      outline: 3px solid #f59e0b;
+      background: #0b1120;
+    }
+
+    /* Minimal scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- DEMO MODE BANNER -->
+  <div class="w-full bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs sm:text-sm font-semibold text-amber-300">
+    DEMO MODE — Virtual Credits Only (No Real Money &amp; No Real Payments)
+  </div>
+
+  <!-- HEADER / WALLET BAR -->
+  <header class="sticky top-0 z-40 bg-[#0b1120] border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-slate-950 font-black text-lg">
+          ◎
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-sm sm:text-base leading-none text-amber-400">
+            CAR LOGO SPIN
+          </h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            5x Payout: <span class="text-emerald-400 font-bold">₹50 → ₹250</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="soundToggleBtn" title="Toggle Sound"
+          class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95">
+          <span id="soundIconText" class="text-sm font-bold">🔊</span>
+        </button>
+
+        <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-500/40 flex items-center gap-2">
+          <span class="text-[11px] uppercase text-slate-400 font-semibold hidden sm:inline">Wallet</span>
+          <span id="walletBalance" class="font-display font-bold text-amber-400 text-sm sm:text-base">₹1000.00</span>
+        </div>
+
+        <button onclick="openModal('depositModal')"
+          class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm transition active:scale-95">
+          + Deposit
+        </button>
+
+        <button onclick="openModal('withdrawModal')"
+          class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs sm:text-sm transition active:scale-95">
+          ↗ Withdraw
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT: SPINNING WHEEL & RECENT RESULTS -->
+    <section class="lg:col-span-6 flex flex-col items-center gap-4">
+
+      <!-- Payout Info -->
+      <div class="w-full panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-display font-extrabold text-xs border border-emerald-500/40">5X</span>
+          <span class="text-xs sm:text-sm font-semibold text-slate-200">Win 5x Your Bet</span>
+        </div>
+        <span id="statusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          Ready
+        </span>
+      </div>
+
+      <!-- Wheel -->
+      <div class="relative w-full max-w-[360px] aspect-square flex items-center justify-center my-1">
+        <!-- Top Pointer -->
+        <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+          <div class="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[28px] border-t-amber-400"></div>
+        </div>
+
+        <!-- Wheel Canvas Wrapper -->
+        <div class="w-full h-full rounded-full wheel-ring relative overflow-hidden">
+          <canvas id="wheelCanvas" class="w-full h-full"></canvas>
+        </div>
+
+        <!-- Center Spin Hub -->
+        <button id="centerSpinBtn" onclick="startSpin()"
+          class="absolute z-10 w-20 h-20 rounded-full bg-amber-500 hover:bg-amber-400 border-4 border-slate-950 flex flex-col items-center justify-center text-slate-950 font-display font-extrabold text-sm tracking-wider active:scale-95 transition">
+          <span>SPIN</span>
+          <span class="text-[9px] font-sans font-bold tracking-widest opacity-85">5X WIN</span>
+        </button>
+      </div>
+
+      <!-- Result Banner -->
+      <div id="resultBanner" class="w-full panel rounded-2xl p-3.5 text-center hidden">
+        <p id="resultTitle" class="font-display font-extrabold text-base sm:text-lg"></p>
+        <p id="resultSubtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5"></p>
+      </div>
+
+      <!-- Recent Results -->
+      <div class="w-full panel rounded-2xl p-3.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Recent Spin Results</h2>
+          <span class="text-[11px] text-slate-500">Latest 15</span>
+        </div>
+        <div id="recentResultsBar" class="flex items-center gap-2 overflow-x-auto pb-1 min-h-[38px]">
+          <span class="text-xs text-slate-500 italic">No spins yet. Pick a car brand and spin!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: BETTING & HISTORY -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+
+      <!-- Tabs -->
+      <div class="panel rounded-2xl p-1.5 flex gap-1.5">
+        <button id="tabBetBtn" onclick="switchTab('bet')"
+          class="flex-1 py-2 rounded-xl font-bold text-sm bg-slate-800 text-white transition">
+          Place Bet
+        </button>
+        <button id="tabHistoryBtn" onclick="switchTab('history')"
+          class="flex-1 py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white transition">
+          History (<span id="txCountBadge">1</span>)
+        </button>
+      </div>
+
+      <!-- BET PANEL -->
+      <div id="betPanel" class="panel rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        <!-- Brand Selection -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">1. Choose Car Brand</h3>
+            <span id="selectedBrandLabel" class="text-xs font-bold text-amber-400">BMW</span>
+          </div>
+          <div id="carGrid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Bet Amount -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">2. Bet Amount (Min ₹50)</h3>
+            <span class="text-xs text-emerald-400 font-semibold">
+              Win: <span id="potentialWinLabel" class="font-display font-bold">₹250</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 mb-2.5">
+            <button onclick="setBetAmount(50)" data-chip="50" class="chip-btn py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm border transition active:scale-95">₹50</button>
+            <button onclick="setBetAmount(100)" data-chip="100" class="chip-btn py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm border transition active:scale-95">₹100</button>
+            <button onclick="setBetAmount(200)" data-chip="200" class="chip-btn py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm border transition active:scale-95">₹200</button>
+            <button onclick="setBetAmount(500)" data-chip="500" class="chip-btn py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm border transition active:scale-95">₹500</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-amber-400 font-bold">₹</span>
+              <input id="customBetInput" type="number" min="50" step="10" placeholder="Custom (min ₹50)"
+                class="w-full pl-7 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 outline-none text-white font-display font-bold text-sm" />
+            </div>
+            <button id="clearBetBtn" onclick="clearBet()"
+              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold text-sm transition active:scale-95">
+              Clear
+            </button>
+          </div>
+          <p id="betErrorMsg" class="text-xs text-rose-400 font-semibold mt-1.5 hidden"></p>
+        </div>
+
+        <!-- Spin Button -->
+        <button id="mainSpinBtn" onclick="startSpin()"
+          class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-extrabold text-sm sm:text-base tracking-wider transition active:scale-[0.98]">
+          SPIN NOW (WIN 5X)
+        </button>
+      </div>
+
+      <!-- HISTORY PANEL -->
+      <div id="historyPanel" class="panel rounded-2xl p-4 sm:p-5 hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Transaction History</h3>
+          <span class="text-[11px] text-slate-500">Latest 15 entries</span>
+        </div>
+        <div id="txList" class="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- DEPOSIT MODAL (SIMULATED) -->
+  <div id="depositModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="panel w-full max-w-md rounded-2xl border-emerald-500/40 p-5">
+      <div class="flex items-center justify-between mb-1">
+        <h2 class="font-display font-extrabold text-lg text-white">Deposit Demo Funds</h2>
+        <button onclick="closeModal('depositModal')" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <p class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-1.5 mb-4">
+        Simulated Only — Adds virtual credits for demo play.
+      </p>
+
+      <label class="block text-xs font-bold uppercase text-slate-400 mb-2">Mock Payment Method</label>
+      <div class="grid grid-cols-3 gap-2 mb-4">
+        <button type="button" onclick="selectPayMethod('UPI')" data-method="UPI" class="pay-method-btn py-2 rounded-xl text-xs font-bold border">UPI</button>
+        <button type="button" onclick="selectPayMethod('Card')" data-method="Card" class="pay-method-btn py-2 rounded-xl text-xs font-bold border">Card</button>
+        <button type="button" onclick="selectPayMethod('NetBanking')" data-method="NetBanking" class="pay-method-btn py-2 rounded-xl text-xs font-bold border">NetBanking</button>
+      </div>
+
+      <label class="block text-xs font-bold uppercase text-slate-400 mb-2">Quick Amount (Min ₹500)</label>
+      <div class="grid grid-cols-4 gap-2 mb-3">
+        <button type="button" onclick="setQuickDeposit(500)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-display font-bold border border-slate-700">₹500</button>
+        <button type="button" onclick="setQuickDeposit(1000)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-display font-bold border border-slate-700">₹1000</button>
+        <button type="button" onclick="setQuickDeposit(2000)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-display font-bold border border-slate-700">₹2000</button>
+        <button type="button" onclick="setQuickDeposit(5000)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-display font-bold border border-slate-700">₹5000</button>
+      </div>
+
+      <div class="relative mb-2">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400 font-bold">₹</span>
+        <input id="depositAmount" type="number" min="500" value="500"
+          class="w-full pl-7 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 outline-none text-white font-display font-bold" />
+      </div>
+      <p id="depositErrorMsg" class="text-xs text-rose-400 font-semibold mb-3 hidden"></p>
+
+      <button onclick="handleDeposit()"
+        class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition active:scale-95">
+        Add Virtual Credits
+      </button>
+    </div>
+  </div>
+
+  <!-- WITHDRAW MODAL (SIMULATED) -->
+  <div id="withdrawModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="panel w-full max-w-md rounded-2xl border-cyan-500/40 p-5">
+      <div class="flex items-center justify-between mb-1">
+        <h2 class="font-display font-extrabold text-lg text-white">Withdraw Demo Credits</h2>
+        <button onclick="closeModal('withdrawModal')" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <p class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-1.5 mb-4">
+        Simulated Only — Deducts virtual credits and logs a mock withdrawal.
+      </p>
+
+      <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Mock UPI ID</label>
+      <input id="withdrawUpi" type="text" value="demo.player@upi"
+        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 outline-none text-white text-sm mb-3.5" />
+
+      <div class="flex items-center justify-between mb-1.5">
+        <label class="text-xs font-bold uppercase text-slate-400">Amount</label>
+        <span class="text-xs text-slate-400">Available: <strong id="withdrawAvailable" class="text-amber-400 font-display">₹1000.00</strong></span>
+      </div>
+      <div class="relative mb-2">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400 font-bold">₹</span>
+        <input id="withdrawAmount" type="number" min="1" value="100"
+          class="w-full pl-7 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 outline-none text-white font-display font-bold" />
+      </div>
+      <p id="withdrawErrorMsg" class="text-xs text-rose-400 font-semibold mb-3 hidden"></p>
+
+      <button onclick="handleWithdraw()"
+        class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm transition active:scale-95">
+        Request Simulated Withdrawal
+      </button>
+    </div>
+  </div>
+
+  <!-- LIGHTWEIGHT TOAST -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border max-w-[92vw] text-center"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & BRAND DATA
+    // =========================================================================
+    const PAYOUT_MULTIPLIER = 5;
+    const MIN_DEPOSIT = 500;
+    const MIN_BET = 50;
+    const MAX_HISTORY = 15;
+
+    const BRANDS = [
+      { id: 'bmw', name: 'BMW', short: 'BMW', color: '#0066B1', accent: '#ffffff' },
+      { id: 'mercedes', name: 'Mercedes', short: 'MBZ', color: '#1e293b', accent: '#e2e8f0' },
+      { id: 'audi', name: 'Audi', short: 'AUDI', color: '#b91c1c', accent: '#ffffff' },
+      { id: 'porsche', name: 'Porsche', short: 'POR', color: '#92400e', accent: '#fef08a' },
+      { id: 'ferrari', name: 'Ferrari', short: 'FER', color: '#dc2626', accent: '#fde047' },
+      { id: 'lambo', name: 'Lambo', short: 'LMB', color: '#a16207', accent: '#fef08a' },
+      { id: 'toyota', name: 'Toyota', short: 'TOY', color: '#0f766e', accent: '#ffffff' },
+      { id: 'tata', name: 'Tata', short: 'TATA', color: '#1d4ed8', accent: '#dbeafe' },
+      { id: 'mahindra', name: 'Mahindra', short: 'MAH', color: '#6d28d9', accent: '#f3e8ff' }
+    ];
+
+    const state = {
+      balance: 1000,
+      selectedBrandId: 'bmw',
+      betAmount: 50,
+      isSpinning: false,
+      currentDeg: 0,
+      rafId: null,
+      soundEnabled: true,
+      payMethod: 'UPI',
+      recentResults: [],
+      transactions: [
+        {
+          id: 'TX-0001',
+          type: 'BONUS',
+          title: 'Welcome Demo Credits',
+          amount: 1000,
+          note: 'Virtual starter balance',
+          time: formatTime(new Date())
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. SINGLE REUSABLE AUDIO CONTEXT (Lightweight, No Overlap Lag)
+    // =========================================================================
+    let audioCtx = null;
+    function playTone(freq, duration = 0.06, type = 'sine', volume = 0.05) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 3. PURE CANVAS 2D EMBLEMS (Drawn once, rotated via GPU CSS transform)
+    // =========================================================================
+    const canvas = document.getElementById('wheelCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawEmblem(c, id, r) {
+      c.save();
+      if (id === 'bmw') {
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = '#0f172a'; c.fill();
+        c.lineWidth = 2; c.strokeStyle = '#e2e8f0'; c.stroke();
+        c.beginPath(); c.arc(0, 0, r * 0.68, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+        c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r * 0.68, Math.PI, Math.PI * 1.5); c.closePath(); c.fillStyle = '#0066B1'; c.fill();
+        c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r * 0.68, 0, Math.PI * 0.5); c.closePath(); c.fillStyle = '#0066B1'; c.fill();
+      } else if (id === 'mercedes') {
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = '#0f172a'; c.fill();
+        c.lineWidth = 2.5; c.strokeStyle = '#e2e8f0'; c.stroke();
+        c.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const a = (k * 2 * Math.PI) / 3 - Math.PI / 2;
+          c.moveTo(0, 0);
+          c.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85);
+        }
+        c.lineWidth = 2.2; c.strokeStyle = '#f8fafc'; c.stroke();
+      } else if (id === 'audi') {
+        c.strokeStyle = '#ffffff'; c.lineWidth = 1.8;
+        const dx = r * 0.44;
+        for (let k = -1.5; k <= 1.5; k++) {
+          c.beginPath(); c.arc(k * dx, 0, r * 0.34, 0, Math.PI * 2); c.stroke();
+        }
+      } else if (id === 'porsche') {
+        c.beginPath(); c.moveTo(-r * 0.72, -r * 0.8); c.lineTo(r * 0.72, -r * 0.8);
+        c.lineTo(r * 0.72, r * 0.15); c.quadraticCurveTo(0, r * 0.95, -r * 0.72, r * 0.15); c.closePath();
+        c.fillStyle = '#facc15'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = '#111827'; c.stroke();
+        c.fillStyle = '#dc2626'; c.fillRect(-r * 0.62, -r * 0.7, r * 0.62, r * 0.45);
+        c.fillStyle = '#111827'; c.fillRect(0, -r * 0.7, r * 0.62, r * 0.45);
+        c.fillStyle = '#111827'; c.font = `900 ${Math.round(r * 0.7)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('P', 0, r * 0.2);
+      } else if (id === 'ferrari') {
+        c.beginPath(); c.moveTo(-r * 0.7, -r * 0.85); c.lineTo(r * 0.7, -r * 0.85);
+        c.lineTo(r * 0.7, r * 0.1); c.quadraticCurveTo(0, r * 0.95, -r * 0.7, r * 0.1); c.closePath();
+        c.fillStyle = '#facc15'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = '#111827'; c.stroke();
+        c.fillStyle = '#16a34a'; c.fillRect(-r * 0.6, -r * 0.78, r * 1.2, r * 0.16);
+        c.fillStyle = '#ffffff'; c.fillRect(-r * 0.6, -r * 0.62, r * 1.2, r * 0.14);
+        c.fillStyle = '#dc2626'; c.fillRect(-r * 0.6, -r * 0.48, r * 1.2, r * 0.14);
+        c.fillStyle = '#111827'; c.font = `900 ${Math.round(r * 0.68)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('SF', 0, r * 0.18);
+      } else if (id === 'lambo') {
+        c.beginPath(); c.moveTo(-r * 0.72, -r * 0.75); c.lineTo(0, -r * 0.9); c.lineTo(r * 0.72, -r * 0.75);
+        c.lineTo(r * 0.58, r * 0.2); c.lineTo(0, r * 0.9); c.lineTo(-r * 0.58, r * 0.2); c.closePath();
+        c.fillStyle = '#111827'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#facc15'; c.stroke();
+        c.fillStyle = '#facc15'; c.font = `900 ${Math.round(r * 0.65)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('L', 0, r * 0.05);
+      } else if (id === 'toyota') {
+        c.strokeStyle = '#f8fafc'; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(0, 0, r * 0.9, r * 0.6, 0, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.ellipse(0, 0, r * 0.28, r * 0.56, 0, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.ellipse(0, -r * 0.16, r * 0.56, r * 0.22, 0, 0, Math.PI * 2); c.stroke();
+      } else if (id === 'tata') {
+        c.beginPath(); c.ellipse(0, 0, r * 0.92, r * 0.62, 0, 0, Math.PI * 2);
+        c.fillStyle = '#1d4ed8'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#e2e8f0'; c.stroke();
+        c.fillStyle = '#ffffff';
+        c.fillRect(-r * 0.55, -r * 0.26, r * 1.1, r * 0.18);
+        c.fillRect(-r * 0.13, -r * 0.2, r * 0.26, r * 0.55);
+      } else if (id === 'mahindra') {
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = '#1e1b4b'; c.fill();
+        c.lineWidth = 2; c.strokeStyle = '#c084fc'; c.stroke();
+        c.fillStyle = '#f3e8ff'; c.font = `900 ${Math.round(r * 0.95)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('M', 0, r * 0.04);
+      }
+      c.restore();
+    }
+
+    function renderWheelCanvas() {
+      const size = Math.max(240, Math.round(canvas.parentElement.clientWidth));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 2;
+      const segAngle = (2 * Math.PI) / BRANDS.length;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      BRANDS.forEach((brand, i) => {
+        const start = i * segAngle - Math.PI / 2;
+        const end = start + segAngle;
+
+        // Slice fill
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = brand.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.stroke();
+
+        // Emblem + short label
+        ctx.save();
+        ctx.rotate(start + segAngle / 2);
+
+        const emblemR = Math.max(14, radius * 0.13);
+        const emblemDist = radius - emblemR - 14;
+        ctx.save();
+        ctx.translate(emblemDist, 0);
+        ctx.rotate(Math.PI / 2);
+        drawEmblem(ctx, brand.id, emblemR);
+        ctx.restore();
+
+        ctx.fillStyle = brand.accent;
+        ctx.font = `800 ${Math.max(10, Math.round(radius * 0.075))}px Orbitron, sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(brand.short, emblemDist - emblemR - 8, 0);
+
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    function applyWheelRotation(deg) {
+      canvas.style.transform = `translate3d(0,0,0) rotate(${deg}deg)`;
+    }
+
+    // =========================================================================
+    // 4. SPIN LOGIC (Single clean rAF easing loop with cancel safety)
+    // =========================================================================
+    function startSpin() {
+      if (state.isSpinning) return;
+
+      const bet = Number(state.betAmount);
+      const betErr = document.getElementById('betErrorMsg');
+      if (!bet || bet < MIN_BET) {
+        betErr.textContent = `Minimum bet amount is ₹${MIN_BET}.`;
+        betErr.classList.remove('hidden');
+        showToast(`Minimum bet is ₹${MIN_BET}!`, 'error');
+        return;
+      }
+      if (bet > state.balance) {
+        betErr.textContent = `Insufficient balance (available ₹${state.balance.toFixed(0)}).`;
+        betErr.classList.remove('hidden');
+        showToast('Insufficient demo balance! Deposit at least ₹500.', 'error');
+        openModal('depositModal');
+        return;
+      }
+      betErr.classList.add('hidden');
+
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+
+      state.isSpinning = true;
+      state.balance -= bet;
+      const chosenBrand = BRANDS.find(b => b.id === state.selectedBrandId) || BRANDS[0];
+      addTransaction('BET', `Bet on ${chosenBrand.name}`, -bet, `Target: ${chosenBrand.name}`);
+      document.getElementById('resultBanner').classList.add('hidden');
+      document.getElementById('statusBadge').textContent = 'Spinning...';
+      updateControlsDisabled(true);
+      updateWalletUI();
+
+      // Choose random winning segment
+      const segDeg = 360 / BRANDS.length;
+      const winIndex = Math.floor(Math.random() * BRANDS.length);
+      const winBrand = BRANDS[winIndex];
+
+      // Segment center sits at (winIndex + 0.5) * segDeg clockwise from top (0deg)
+      const jitter = (Math.random() - 0.5) * segDeg * 0.55;
+      const targetMod = (360 - ((winIndex + 0.5) * segDeg) + jitter + 360) % 360;
+      const currentMod = ((state.currentDeg % 360) + 360) % 360;
+      let delta = (targetMod - currentMod + 360) % 360;
+
+      const startDeg = state.currentDeg;
+      const finalDeg = startDeg + 5 * 360 + delta;
+      const duration = 3600;
+      const startTime = performance.now();
+      let lastSeg = -1;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / duration, 1);
+        // Cubic ease-out
+        const eased = 1 - Math.pow(1 - t, 3);
+        state.currentDeg = startDeg + (finalDeg - startDeg) * eased;
+        applyWheelRotation(state.currentDeg);
+
+        const segNow = Math.floor(state.currentDeg / segDeg);
+        if (segNow !== lastSeg && t < 0.94) {
+          lastSeg = segNow;
+          playTone(580, 0.03, 'triangle', 0.03);
+        }
+
+        if (t < 1) {
+          state.rafId = requestAnimationFrame(step);
+        } else {
+          state.rafId = null;
+          finishSpin(winBrand, chosenBrand, bet);
+        }
+      }
+
+      state.rafId = requestAnimationFrame(step);
+    }
+
+    function finishSpin(winBrand, chosenBrand, bet) {
+      state.isSpinning = false;
+      updateControlsDisabled(false);
+
+      state.recentResults.unshift(winBrand);
+      if (state.recentResults.length > MAX_HISTORY) state.recentResults.length = MAX_HISTORY;
+
+      const banner = document.getElementById('resultBanner');
+      const title = document.getElementById('resultTitle');
+      const subtitle = document.getElementById('resultSubtitle');
+      banner.classList.remove('hidden');
+
+      if (winBrand.id === chosenBrand.id) {
+        const winAmt = bet * PAYOUT_MULTIPLIER;
+        state.balance += winAmt;
+        addTransaction('WIN', `Won 5x on ${winBrand.name}!`, winAmt, `Bet ₹${bet} → ₹${winAmt}`);
+        playTone(659, 0.14, 'triangle', 0.08);
+        setTimeout(() => playTone(880, 0.22, 'triangle', 0.08), 110);
+
+        banner.className = 'w-full panel rounded-2xl p-3.5 text-center border-emerald-500/60 bg-emerald-500/10';
+        title.className = 'font-display font-extrabold text-base sm:text-lg text-emerald-300';
+        title.textContent = `🎉 WIN! ${winBrand.name.toUpperCase()} (+₹${winAmt})`;
+        subtitle.textContent = `5x Payout! ₹${bet} bet returned ₹${winAmt} demo credits.`;
+        document.getElementById('statusBadge').textContent = 'You Won 5X!';
+      } else {
+        playTone(210, 0.18, 'sawtooth', 0.04);
+        banner.className = 'w-full panel rounded-2xl p-3.5 text-center border-rose-500/40 bg-rose-500/10';
+        title.className = 'font-display font-extrabold text-base sm:text-lg text-rose-300';
+        title.textContent = `Landed on ${winBrand.name}`;
+        subtitle.textContent = `You bet on ${chosenBrand.name}. Try again!`;
+        document.getElementById('statusBadge').textContent = 'Try Again';
+      }
+
+      updateWalletUI();
+      renderRecentResults();
+      renderTransactions();
+    }
+
+    // =========================================================================
+    // 5. DEPOSIT & WITHDRAW (SIMULATED)
+    // =========================================================================
+    function setQuickDeposit(amount) {
+      document.getElementById('depositAmount').value = amount;
+      document.getElementById('depositErrorMsg').classList.add('hidden');
+    }
+
+    function selectPayMethod(method) {
+      state.payMethod = method;
+      document.querySelectorAll('.pay-method-btn').forEach(btn => {
+        const active = btn.dataset.method === method;
+        btn.className = active
+          ? 'pay-method-btn py-2 rounded-xl text-xs font-bold border bg-emerald-500/20 border-emerald-400 text-emerald-300'
+          : 'pay-method-btn py-2 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300';
+      });
+    }
+
+    function handleDeposit() {
+      const amount = Number(document.getElementById('depositAmount').value);
+      const errEl = document.getElementById('depositErrorMsg');
+      if (!amount || amount < MIN_DEPOSIT) {
+        errEl.textContent = `Minimum deposit amount is ₹${MIN_DEPOSIT}.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      state.balance += amount;
+      addTransaction('DEPOSIT', `Simulated Deposit (${state.payMethod})`, amount, 'Demo / Virtual Credit');
+      closeModal('depositModal');
+      showToast(`+₹${amount} virtual credits added via ${state.payMethod} (Demo)!`, 'success');
+      updateWalletUI();
+      renderTransactions();
+    }
+
+    function handleWithdraw() {
+      const amount = Number(document.getElementById('withdrawAmount').value);
+      const upi = document.getElementById('withdrawUpi').value.trim();
+      const errEl = document.getElementById('withdrawErrorMsg');
+      if (!upi) {
+        errEl.textContent = 'Please enter a mock UPI ID.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!amount || amount <= 0) {
+        errEl.textContent = 'Enter a valid amount greater than ₹0.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (amount > state.balance) {
+        errEl.textContent = 'Amount exceeds available demo balance.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      state.balance -= amount;
+      addTransaction('WITHDRAW', `Simulated Withdraw (${upi})`, -amount, 'Demo Ledger Entry');
+      closeModal('withdrawModal');
+      showToast(`₹${amount} simulated withdrawal logged!`, 'info');
+      updateWalletUI();
+      renderTransactions();
+    }
+
+    // =========================================================================
+    // 6. UI RENDERING HELPERS
+    // =========================================================================
+    function renderCarGrid() {
+      const grid = document.getElementById('carGrid');
+      grid.innerHTML = BRANDS.map(b => {
+        const selected = state.selectedBrandId === b.id;
+        return `
+          <button type="button" onclick="selectBrand('${b.id}')" ${state.isSpinning ? 'disabled' : ''}
+            class="brand-btn py-2.5 px-2 rounded-xl border font-bold text-xs flex flex-col items-center justify-center gap-1 transition active:scale-95
+            ${selected
+              ? 'bg-amber-500/15 border-amber-400 text-amber-300'
+              : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-slate-600'}">
+            <span class="w-8 h-8 rounded-full flex items-center justify-center font-display text-[10px] font-black border border-white/20" style="background:${b.color};color:${b.accent}">
+              ${b.short}
+            </span>
+            <span>${b.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectBrand(id) {
+      if (state.isSpinning) return;
+      state.selectedBrandId = id;
+      const b = BRANDS.find(x => x.id === id);
+      document.getElementById('selectedBrandLabel').textContent = b ? b.name : '';
+      playTone(460, 0.04, 'sine', 0.03);
+      renderCarGrid();
+    }
+
+    function setBetAmount(amount) {
+      if (state.isSpinning) return;
+      state.betAmount = amount;
+      document.getElementById('customBetInput').value = amount;
+      document.getElementById('betErrorMsg').classList.add('hidden');
+      updateBetUI();
+    }
+
+    function clearBet() {
+      if (state.isSpinning) return;
+      state.betAmount = 0;
+      document.getElementById('customBetInput').value = '';
+      document.getElementById('betErrorMsg').classList.add('hidden');
+      updateBetUI();
+    }
+
+    function updateBetUI() {
+      document.getElementById('potentialWinLabel').textContent = `₹${((Number(state.betAmount) || 0) * PAYOUT_MULTIPLIER).toFixed(0)}`;
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        const active = Number(btn.dataset.chip) === Number(state.betAmount);
+        btn.className = active
+          ? 'chip-btn py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm border bg-amber-500 text-slate-950 border-amber-300 transition active:scale-95'
+          : 'chip-btn py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm border bg-slate-950 border-slate-700 text-white hover:border-amber-400 transition active:scale-95';
+      });
+    }
+
+    function updateControlsDisabled(disabled) {
+      document.getElementById('mainSpinBtn').disabled = disabled;
+      document.getElementById('centerSpinBtn').disabled = disabled;
+      document.getElementById('customBetInput').disabled = disabled;
+      document.getElementById('clearBetBtn').disabled = disabled;
+      document.querySelectorAll('.chip-btn').forEach(b => b.disabled = disabled);
+      document.querySelectorAll('.brand-btn').forEach(b => b.disabled = disabled);
+      document.getElementById('mainSpinBtn').classList.toggle('opacity-55', disabled);
+      document.getElementById('centerSpinBtn').classList.toggle('opacity-55', disabled);
+    }
+
+    function updateWalletUI() {
+      document.getElementById('walletBalance').textContent = `₹${state.balance.toFixed(2)}`;
+      document.getElementById('withdrawAvailable').textContent = `₹${state.balance.toFixed(2)}`;
+    }
+
+    function addTransaction(type, title, amount, note) {
+      state.transactions.unshift({
+        id: 'TX-' + Math.floor(1000 + Math.random() * 9000),
+        type, title, amount, note,
+        time: formatTime(new Date())
+      });
+      if (state.transactions.length > MAX_HISTORY) state.transactions.length = MAX_HISTORY;
+    }
+
+    function renderTransactions() {
+      document.getElementById('txCountBadge').textContent = state.transactions.length;
+      document.getElementById('txList').innerHTML = state.transactions.map(tx => {
+        const isPos = tx.amount >= 0;
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-white truncate">${tx.title}</p>
+              <p class="text-[11px] text-slate-400">${tx.type} • ${tx.time}</p>
+            </div>
+            <span class="font-display font-bold text-xs sm:text-sm shrink-0 ${isPos ? 'text-emerald-400' : 'text-rose-400'}">
+              ${isPos ? '+' : '-'}₹${Math.abs(tx.amount).toFixed(0)}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecentResults() {
+      const bar = document.getElementById('recentResultsBar');
+      if (!state.recentResults.length) return;
+      bar.innerHTML = state.recentResults.map((b, i) => `
+        <span class="shrink-0 px-2.5 py-1.5 rounded-lg font-display text-[10px] font-black border ${i === 0 ? 'border-amber-400' : 'border-white/15'}"
+              style="background:${b.color};color:${b.accent}">
+          ${b.short}
+        </span>
+      `).join('');
+    }
+
+    function switchTab(tab) {
+      const isBet = tab === 'bet';
+      document.getElementById('betPanel').classList.toggle('hidden', !isBet);
+      document.getElementById('historyPanel').classList.toggle('hidden', isBet);
+      document.getElementById('tabBetBtn').className = isBet
+        ? 'flex-1 py-2 rounded-xl font-bold text-sm bg-slate-800 text-white transition'
+        : 'flex-1 py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white transition';
+      document.getElementById('tabHistoryBtn').className = !isBet
+        ? 'flex-1 py-2 rounded-xl font-bold text-sm bg-slate-800 text-white transition'
+        : 'flex-1 py-2 rounded-xl font-bold text-sm text-slate-400 hover:text-white transition';
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const cls = {
+        success: 'bg-emerald-950 text-emerald-200 border-emerald-500/60',
+        error: 'bg-rose-950 text-rose-200 border-rose-500/60',
+        info: 'bg-slate-900 text-cyan-200 border-cyan-500/60'
+      }[type];
+      box.className = `fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border max-w-[92vw] text-center ${cls}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function formatTime(d) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Event Listeners
+    document.getElementById('customBetInput').addEventListener('input', (e) => {
+      const val = Number(e.target.value) || 0;
+      state.betAmount = Math.max(0, val);
+      const betErr = document.getElementById('betErrorMsg');
+      if (e.target.value !== '' && val < MIN_BET) {
+        betErr.textContent = `Minimum bet amount is ₹${MIN_BET}.`;
+        betErr.classList.remove('hidden');
+      } else if (val > state.balance) {
+        betErr.textContent = `Insufficient balance (available ₹${state.balance.toFixed(0)}).`;
+        betErr.classList.remove('hidden');
+      } else {
+        betErr.classList.add('hidden');
+      }
+      updateBetUI();
+    });
+
+    document.getElementById('depositAmount').addEventListener('input', (e) => {
+      const val = Number(e.target.value) || 0;
+      const errEl = document.getElementById('depositErrorMsg');
+      if (e.target.value !== '' && val < MIN_DEPOSIT) {
+        errEl.textContent = `Minimum deposit amount is ₹${MIN_DEPOSIT}.`;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('soundIconText').textContent = state.soundEnabled ? '🔊' : '🔇';
+    });
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderWheelCanvas, 120);
+    });
+
+    window.addEventListener('load', () => {
+      document.getElementById('customBetInput').value = state.betAmount;
+      selectPayMethod('UPI');
+      updateWalletUI();
+      updateBetUI();
+      renderCarGrid();
+      renderTransactions();
+      renderWheelCanvas();
+    });
+  </script>
+</body>
+</html>
